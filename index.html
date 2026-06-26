@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>PyStructs — Python Data Structures Playground</title>
+<style>
+  :root {
+    --bg:#0b1220; --panel:#111a2e; --panel2:#0e1729; --border:#1f2a44;
+    --text:#e6ecff; --muted:#8a96b4; --accent:#ffd43b; --accent2:#4584b6;
+    --code:#0a1024; --good:#4ade80; --bad:#f87171;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:linear-gradient(180deg,#0a0f1e,#0b1220);color:var(--text);
+    font:14px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;min-height:100%}
+  header{padding:28px 20px;text-align:center;border-bottom:1px solid var(--border)}
+  header h1{margin:0;font-size:28px}
+  header h1 span{color:var(--accent)}
+  header p{color:var(--muted);margin:6px 0 0}
+  main{max-width:1150px;margin:0 auto;padding:20px}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+  .tabs button{background:var(--panel);color:var(--text);border:1px solid var(--border);
+    padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+  .tabs button.active{background:var(--accent);color:#1a1a1a;border-color:var(--accent)}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:18px}
+  .card h2{margin:0 0 4px;font-size:20px}
+  .card .desc{color:var(--muted);margin-bottom:14px}
+  .state{background:var(--code);border:1px solid var(--border);border-radius:10px;
+    padding:12px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#a7f3d0;margin-bottom:12px;
+    white-space:pre-wrap;word-break:break-all;font-size:13px}
+  .viz{background:repeating-linear-gradient(45deg,#0a1024,#0a1024 10px,#0c1330 10px,#0c1330 20px);
+    border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:12px;
+    min-height:120px;overflow-x:auto}
+  .ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-bottom:14px}
+  .op{display:flex;gap:6px;align-items:center;background:var(--panel2);border:1px solid var(--border);
+    border-radius:10px;padding:8px}
+  .op input{flex:1;min-width:0;background:#0a1024;color:var(--text);border:1px solid var(--border);
+    border-radius:6px;padding:6px 8px;font-family:inherit}
+  .op button{background:var(--accent2);color:#fff;border:0;border-radius:6px;padding:6px 10px;cursor:pointer;font-weight:600}
+  .op button:hover{filter:brightness(1.1)}
+  .op .lbl{color:var(--muted);font-size:12px;white-space:nowrap}
+  .log{background:var(--code);border:1px solid var(--border);border-radius:10px;
+    padding:12px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#cbd5ff;
+    height:200px;overflow:auto;white-space:pre-wrap;font-size:12px}
+  .log .ln{color:var(--accent);margin-bottom:4px}
+  .reset{background:transparent;color:var(--accent);border:1px solid var(--accent);
+    padding:6px 12px;border-radius:8px;cursor:pointer;margin-left:8px;font-size:12px}
+  footer{text-align:center;color:var(--muted);padding:24px;border-top:1px solid var(--border)}
+
+  /* visualization atoms */
+  .row{display:flex;gap:0;align-items:center;flex-wrap:wrap}
+  .col{display:flex;flex-direction:column;gap:0;align-items:center}
+  .cell{background:linear-gradient(180deg,#1b2647,#121b35);border:2px solid var(--accent2);
+    color:#fff;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;
+    padding:10px 14px;min-width:46px;text-align:center;position:relative}
+  .cell.idx::after{content:attr(data-idx);position:absolute;top:-18px;left:50%;
+    transform:translateX(-50%);font-size:10px;color:var(--muted);font-weight:600}
+  .cell.tag::before{content:attr(data-tag);position:absolute;bottom:-20px;left:50%;
+    transform:translateX(-50%);font-size:10px;color:var(--accent);font-weight:700;white-space:nowrap}
+  .cell.lock{border-color:#9ca3af;background:linear-gradient(180deg,#2a2f45,#1a1f33)}
+  .cell.hi{border-color:var(--accent);box-shadow:0 0 12px rgba(255,212,59,.5)}
+  .arrow{color:var(--accent);font-size:22px;padding:0 4px;font-weight:700}
+  .arrow.v{transform:rotate(90deg);padding:4px 0}
+  .node{display:flex;align-items:center;background:linear-gradient(180deg,#1b2647,#121b35);
+    border:2px solid var(--accent2);border-radius:6px;overflow:hidden;font-family:ui-monospace,monospace;font-weight:700}
+  .node .data{padding:8px 12px;background:#1b2647;color:#fff}
+  .node .ptr{padding:8px 10px;background:#0e1729;color:var(--accent);border-left:1px solid var(--border);font-size:12px}
+  .node .ptr.l{border-left:0;border-right:1px solid var(--border)}
+  .pair{display:inline-flex;align-items:stretch;border:2px solid var(--accent2);border-radius:8px;
+    overflow:hidden;margin:4px;font-family:ui-monospace,monospace;font-weight:700}
+  .pair .k{background:#1b2647;padding:8px 12px;color:var(--accent)}
+  .pair .v{background:#0e1729;padding:8px 12px;color:#fff;border-left:1px solid var(--border)}
+  .bubble{display:inline-flex;align-items:center;justify-content:center;
+    width:54px;height:54px;border-radius:50%;background:linear-gradient(180deg,#1b2647,#121b35);
+    border:2px solid var(--accent2);font-family:ui-monospace,monospace;font-weight:700;color:#fff;margin:6px}
+  .stack-col{display:flex;flex-direction:column-reverse;gap:2px;align-items:flex-start}
+  .stack-col .cell{min-width:120px;border-radius:0}
+  .empty{color:var(--muted);font-style:italic;padding:20px;text-align:center}
+  .legend{margin-top:10px;color:var(--muted);font-size:11px;text-align:center}
+  .circ{position:relative;width:280px;height:280px;margin:0 auto}
+  .circ .cell{position:absolute;border-radius:8px;transform:translate(-50%,-50%)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Py<span>Structs</span></h1>
+  <p>Interactive Python Data Structures Playground — with visual diagrams</p>
+</header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <div id="view"></div>
+</main>
+<footer>Built for learning · open in any browser</footer>
+
+<script>
+// ---------- helpers ----------
+const repr = v => {
+  if (v === null || v === undefined) return "None";
+  if (typeof v === "boolean") return v ? "True" : "False";
+  if (typeof v === "string") return `'${v}'`;
+  if (Array.isArray(v)) return `[${v.map(repr).join(", ")}]`;
+  if (v instanceof Set) return `{${[...v].map(repr).join(", ")}}`;
+  if (v && typeof v === "object" && v.__tuple) {
+    const a = v.items;
+    return a.length === 1 ? `(${repr(a[0])},)` : `(${a.map(repr).join(", ")})`;
+  }
+  if (typeof v === "object") {
+    return `{${Object.entries(v).map(([k,x])=>`'${k}': ${repr(x)}`).join(", ")}}`;
+  }
+  return String(v);
+};
+const tup = items => ({__tuple:true, items});
+const numOr = s => { const n = Number(s); return s!=="" && Number.isFinite(n) ? n : s; };
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// ---------- visualizers ----------
+const V = {
+  row: (arr, opts={}) => {
+    if(!arr.length) return `<div class="empty">— empty —</div>`;
+    const cls = opts.cls||"";
+    return `<div class="row">` + arr.map((v,i)=>{
+      const tag = opts.tags && opts.tags[i] ? `data-tag="${esc(opts.tags[i])}"` : "";
+      const tagcls = opts.tags && opts.tags[i] ? " tag" : "";
+      return `<div class="cell idx${tagcls} ${cls}" data-idx="${i}" ${tag}>${esc(v)}</div>`;
+    }).join("") + `</div>`;
+  },
+  stack: arr => {
+    if(!arr.length) return `<div class="empty">— empty stack —</div>`;
+    return `<div class="row" style="align-items:flex-end;gap:14px"><div class="stack-col">` +
+      arr.map((v,i)=>{
+        const top = i===arr.length-1 ? ` tag" data-tag="← TOP` : `"`;
+        return `<div class="cell${top}>${esc(v)}</div>`;
+      }).join("") + `</div><div style="color:var(--muted);font-size:12px">bottom ↑ top</div></div>`;
+  },
+  queue: (arr, frontLbl="FRONT", rearLbl="REAR") => {
+    if(!arr.length) return `<div class="empty">— empty —</div>`;
+    const tags = arr.map((_,i)=> i===0 && i===arr.length-1 ? `${frontLbl}/${rearLbl}` :
+      i===0 ? frontLbl : i===arr.length-1 ? rearLbl : "");
+    return V.row(arr,{tags});
+  },
+  linked: (arr, doubly=false) => {
+    if(!arr.length) return `<div class="empty">— empty list —</div>`;
+    const arrow = doubly ? `<span class="arrow">⇄</span>` : `<span class="arrow">→</span>`;
+    return `<div class="row" style="gap:0">
+      <span style="color:var(--accent);font-weight:700;margin-right:8px">HEAD</span>
+      ${arr.map((v,i)=>`
+        <div class="node">
+          ${doubly?`<span class="ptr l">⇠</span>`:""}
+          <span class="data">${esc(v)}</span>
+          <span class="ptr">${i<arr.length-1?"●":"∅"}</span>
+        </div>
+        ${i<arr.length-1?arrow:""}
+      `).join("")}
+      <span style="color:var(--muted);margin-left:8px">NULL</span>
+    </div>`;
+  },
+  pairs: obj => {
+    const k = Object.keys(obj);
+    if(!k.length) return `<div class="empty">— empty dict —</div>`;
+    return `<div class="row" style="flex-wrap:wrap">` + k.map(key=>
+      `<div class="pair"><span class="k">${esc(repr(key).slice(1,-1))}</span>
+       <span class="arrow" style="background:#0e1729;display:flex;align-items:center;padding:0 6px">→</span>
+       <span class="v">${esc(repr(obj[key]))}</span></div>`
+    ).join("") + `</div>`;
+  },
+  bubbles: set => {
+    const a = [...set];
+    if(!a.length) return `<div class="empty">— empty set —</div>`;
+    return `<div class="row" style="flex-wrap:wrap;justify-content:center">` +
+      a.map(v=>`<div class="bubble">${esc(v)}</div>`).join("") + `</div>`;
+  },
+  circular: (buf, front, rear, count, cap) => {
+    const R = 110, cx=140, cy=140;
+    let html = `<div class="circ">`;
+    for(let i=0;i<cap;i++){
+      const a = (i/cap)*2*Math.PI - Math.PI/2;
+      const x = cx + R*Math.cos(a), y = cy + R*Math.sin(a);
+      const used = count>0 && (front<=rear ? (i>=front && i<=rear) : (i>=front || i<=rear));
+      const v = used ? buf[i] : "·";
+      const tags=[];
+      if(count>0 && i===front) tags.push("F");
+      if(count>0 && i===rear) tags.push("R");
+      const tagAttr = tags.length?`tag" data-tag="${tags.join("/")}`:'"';
+      const idxAttr = `data-idx="${i}"`;
+      html += `<div class="cell idx ${used?"hi":""} ${tagAttr} style="left:${x}px;top:${y}px;min-width:40px;padding:8px" ${idxAttr}>${esc(v)}</div>`;
+    }
+    html += `</div><div class="legend">F = front, R = rear · capacity ${cap}</div>`;
+    return html;
+  },
+  circular_list: arr => {
+    if(!arr.length) return `<div class="empty">— empty —</div>`;
+    return `<div class="row" style="flex-wrap:wrap;align-items:center">
+      <span style="color:var(--accent);font-weight:700;margin-right:8px">HEAD</span>` +
+      arr.map((v,i)=>`<div class="node"><span class="data">${esc(v)}</span><span class="ptr">●</span></div>${i<arr.length-1?'<span class="arrow">→</span>':''}`).join("") +
+      `<span class="arrow">↩</span><span style="color:var(--muted)">loops to HEAD</span></div>`;
+  },
+  tree: (arr, opts={}) => {
+    if(!arr.length || arr[0]==null) return `<div class="empty">— empty tree —</div>`;
+    const levels=[]; let i=0, lvl=0;
+    while(i<arr.length){ const count=Math.min(2**lvl, arr.length-i); levels.push(arr.slice(i,i+count)); i+=count; lvl++; }
+    return levels.map((lv,li)=>{
+      const gap = Math.max(4, 60/(li+1));
+      return `<div class="row" style="justify-content:center;gap:${gap}px;margin:6px 0">` +
+        lv.map(v=> v==null
+          ? `<div class="bubble" style="opacity:.25;width:40px;height:40px">·</div>`
+          : `<div class="bubble" style="width:46px;height:46px">${esc(v)}</div>`
+        ).join("") + `</div>`;
+    }).join('<div style="text-align:center;color:var(--accent);font-size:14px">│</div>');
+  }
+
+};
+
+// ---------- structures ----------
+const structs = [
+  {
+    id:"list", name:"List", icon:"📋",
+    desc:"Ordered, mutable sequence. list = [1, 2, 3]",
+    init:()=>[1,2,3],
+    show:s=>repr(s),
+    viz:s=>V.row(s),
+    ops:s=>[
+      ["append(x)","x","1", (x,L)=>{L.push(numOr(x)); return `list = ${repr(L)}`}],
+      ["extend([..])","items (csv)","4,5",(x,L)=>{L.push(...x.split(",").map(numOr)); return `list = ${repr(L)}`}],
+      ["insert(i,x)","i,x","0,9",(x,L)=>{const[i,v]=x.split(",");L.splice(+i,0,numOr(v));return `list = ${repr(L)}`}],
+      ["remove(x)","x","2",(x,L)=>{const i=L.indexOf(numOr(x));if(i<0)return "ValueError";L.splice(i,1);return `list = ${repr(L)}`}],
+      ["pop(i)","i (opt)","",(x,L)=>{const i=x===""?L.length-1:+x;const v=L.splice(i,1)[0];return `popped ${repr(v)} → ${repr(L)}`}],
+      ["index(x)","x","2",(x,L)=>`index = ${L.indexOf(numOr(x))}`],
+      ["count(x)","x","1",(x,L)=>`count = ${L.filter(v=>v==numOr(x)).length}`],
+      ["slice [a:b]","a,b","0,2",(x,L)=>{const[a,b]=x.split(",").map(Number);return repr(L.slice(a,b))}],
+      ["sort()","","",(x,L)=>{L.sort((a,b)=>a>b?1:-1);return `list = ${repr(L)}`}],
+      ["reverse()","","",(x,L)=>{L.reverse();return `list = ${repr(L)}`}],
+      ["len()","","",(x,L)=>`len = ${L.length}`],
+      ["sum()","","",(x,L)=>`sum = ${L.reduce((a,b)=>a+(+b||0),0)}`],
+      ["min/max","","",(x,L)=>L.length?`min=${repr(L.reduce((a,b)=>a<b?a:b))}, max=${repr(L.reduce((a,b)=>a>b?a:b))}`:"empty"],
+      ["clear()","","",(x,L)=>{L.length=0;return `list = ${repr(L)}`}],
+    ]
+  },
+  {
+    id:"tuple", name:"Tuple", icon:"📦",
+    desc:"Ordered, immutable. t = (1, 2, 3)",
+    init:()=>tup([1,2,3,2]),
+    show:s=>repr(s),
+    viz:s=>V.row(s.items,{cls:"lock"}) + `<div class="legend">🔒 immutable</div>`,
+    ops:s=>[
+      ["count(x)","x","2",(x,T)=>`count = ${T.items.filter(v=>v==numOr(x)).length}`],
+      ["index(x)","x","3",(x,T)=>`index = ${T.items.indexOf(numOr(x))}`],
+      ["t[i]","i","0",(x,T)=>repr(T.items[+x])],
+      ["len()","","",(x,T)=>`len = ${T.items.length}`],
+      ["sum()","","",(x,T)=>`sum = ${T.items.reduce((a,b)=>a+(+b||0),0)}`],
+      ["min/max","","",(x,T)=>`min=${repr(Math.min(...T.items))}, max=${repr(Math.max(...T.items))}`],
+      ["sorted()","","",(x,T)=>repr([...T.items].sort((a,b)=>a-b))],
+      ["concat (+)","items csv","9,8",(x,T)=>{T.items.push(...x.split(",").map(numOr));return `t = ${repr(T)}`}],
+      ["repeat (*n)","n","2",(x,T)=>{const o=[...T.items];for(let i=1;i<+x;i++)T.items.push(...o);return `t = ${repr(T)}`}],
+    ]
+  },
+  {
+    id:"set", name:"Set", icon:"🎯",
+    desc:"Unordered, unique. s = {1, 2, 3}",
+    init:()=>new Set([1,2,3]),
+    show:s=>repr(s),
+    viz:s=>V.bubbles(s),
+    ops:s=>[
+      ["add(x)","x","4",(x,S)=>{S.add(numOr(x));return `set = ${repr(S)}`}],
+      ["discard(x)","x","2",(x,S)=>{S.delete(numOr(x));return `set = ${repr(S)}`}],
+      ["x in s","x","1",(x,S)=>repr(S.has(numOr(x)))],
+      ["union","csv","4,5",(x,S)=>{const r=new Set([...S,...x.split(",").map(numOr)]);S.clear();r.forEach(v=>S.add(v));return `set = ${repr(S)}`}],
+      ["intersection","csv","2,3,9",(x,S)=>{const o=new Set(x.split(",").map(numOr));const r=new Set([...S].filter(v=>o.has(v)));S.clear();r.forEach(v=>S.add(v));return `set = ${repr(S)}`}],
+      ["difference","csv","2,3",(x,S)=>{const o=new Set(x.split(",").map(numOr));const r=new Set([...S].filter(v=>!o.has(v)));S.clear();r.forEach(v=>S.add(v));return `set = ${repr(S)}`}],
+      ["sym diff","csv","2,3,9",(x,S)=>{const o=new Set(x.split(",").map(numOr));const r=new Set([...[...S].filter(v=>!o.has(v)),...[...o].filter(v=>!S.has(v))]);S.clear();r.forEach(v=>S.add(v));return `set = ${repr(S)}`}],
+      ["len()","","",(x,S)=>`len = ${S.size}`],
+      ["clear()","","",(x,S)=>{S.clear();return `set = ${repr(S)}`}],
+    ]
+  },
+  {
+    id:"dict", name:"Dict", icon:"🗂️",
+    desc:"Key-value mapping. d = {'a': 1}",
+    init:()=>({a:1,b:2,c:3}),
+    show:s=>repr(s),
+    viz:s=>V.pairs(s),
+    ops:s=>[
+      ["d[k]=v","k,v","x,10",(x,D)=>{const[k,v]=x.split(",");D[k]=numOr(v);return `d = ${repr(D)}`}],
+      ["d[k]","k","a",(x,D)=>repr(D[x])],
+      ["k in d","k","a",(x,D)=>repr(x in D)],
+      ["pop(k)","k","b",(x,D)=>{const v=D[x];delete D[x];return `popped ${repr(v)} → ${repr(D)}`}],
+      ["setdefault","k,v","z,99",(x,D)=>{const[k,v]=x.split(",");if(!(k in D))D[k]=numOr(v);return `d = ${repr(D)}`}],
+      ["keys()","","",(x,D)=>repr(Object.keys(D))],
+      ["values()","","",(x,D)=>repr(Object.values(D))],
+      ["items()","","",(x,D)=>`[${Object.entries(D).map(([k,v])=>`(${repr(k)}, ${repr(v)})`).join(", ")}]`],
+      ["len()","","",(x,D)=>`len = ${Object.keys(D).length}`],
+      ["clear()","","",(x,D)=>{for(const k of Object.keys(D))delete D[k];return `d = ${repr(D)}`}],
+    ]
+  },
+  {
+    id:"str", name:"String", icon:"🔤",
+    desc:"Immutable text. s = 'hello world'",
+    init:()=>({v:"hello world"}),
+    show:s=>repr(s.v),
+    viz:s=>V.row([...s.v].map(c=>c===" "?"␣":c),{cls:"lock"}),
+    ops:s=>[
+      ["upper()","","",(x,S)=>{S.v=S.v.toUpperCase();return `'${S.v}'`}],
+      ["lower()","","",(x,S)=>{S.v=S.v.toLowerCase();return `'${S.v}'`}],
+      ["title()","","",(x,S)=>{S.v=S.v.replace(/\w\S*/g,t=>t[0].toUpperCase()+t.slice(1).toLowerCase());return `'${S.v}'`}],
+      ["capitalize()","","",(x,S)=>{S.v=S.v[0].toUpperCase()+S.v.slice(1).toLowerCase();return `'${S.v}'`}],
+      ["swapcase()","","",(x,S)=>{S.v=[...S.v].map(c=>c===c.toUpperCase()?c.toLowerCase():c.toUpperCase()).join("");return `'${S.v}'`}],
+      ["len()","","",(x,S)=>`len = ${S.v.length}`],
+      ["count(x)","x","l",(x,S)=>`count = ${S.v.split(x).length-1}`],
+      ["find(x)","x","world",(x,S)=>`index = ${S.v.indexOf(x)}`],
+      ["replace","a,b","l,L",(x,S)=>{const[a,b]=x.split(",");S.v=S.v.split(a).join(b);return `'${S.v}'`}],
+      ["split","sep"," ",(x,S)=>repr(S.v.split(x||" "))],
+      ["strip()","","",(x,S)=>{S.v=S.v.trim();return `'${S.v}'`}],
+      ["startswith","x","hello",(x,S)=>repr(S.v.startsWith(x))],
+      ["endswith","x","world",(x,S)=>repr(S.v.endsWith(x))],
+      ["reverse","","",(x,S)=>{S.v=[...S.v].reverse().join("");return `'${S.v}'`}],
+      ["isalpha()","","",(x,S)=>repr(/^[A-Za-z]+$/.test(S.v))],
+      ["isdigit()","","",(x,S)=>repr(/^\d+$/.test(S.v))],
+      ["set value","str","python",(x,S)=>{S.v=x;return `'${S.v}'`}],
+    ]
+  },
+  {
+    id:"linked", name:"Linked List", icon:"🔗",
+    desc:"Singly linked nodes. head → [data|next] → ... → NULL",
+    init:()=>[10,20,30],
+    show:s=>s.length? s.map(v=>`[${repr(v)}|●]`).join(" → ")+" → NULL" : "head → NULL",
+    viz:s=>V.linked(s,false),
+    ops:s=>[
+      ["insert_head(x)","x","5",(x,L)=>{L.unshift(numOr(x));return `head → ${repr(L)}`}],
+      ["insert_tail(x)","x","40",(x,L)=>{L.push(numOr(x));return `tail ← ${repr(L)}`}],
+      ["insert_at(i,x)","i,x","1,99",(x,L)=>{const[i,v]=x.split(",");L.splice(+i,0,numOr(v));return repr(L)}],
+      ["delete_head()","","",(x,L)=>{if(!L.length)return "empty";const v=L.shift();return `removed ${repr(v)}`}],
+      ["delete_tail()","","",(x,L)=>{if(!L.length)return "empty";const v=L.pop();return `removed ${repr(v)}`}],
+      ["delete(x)","x","20",(x,L)=>{const i=L.indexOf(numOr(x));if(i<0)return "not found";L.splice(i,1);return `removed`}],
+      ["search(x)","x","20",(x,L)=>`index = ${L.indexOf(numOr(x))}`],
+      ["reverse()","","",(x,L)=>{L.reverse();return repr(L)}],
+      ["length()","","",(x,L)=>`length = ${L.length}`],
+      ["clear()","","",(x,L)=>{L.length=0;return "head → NULL"}],
+    ]
+  },
+  {
+    id:"dlinked", name:"Doubly Linked List", icon:"⛓️",
+    desc:"Each node has prev ↔ data ↔ next pointers.",
+    init:()=>[10,20,30],
+    show:s=>s.length? "NULL ↔ "+s.map(v=>`[${repr(v)}]`).join(" ↔ ")+" ↔ NULL" : "empty",
+    viz:s=>V.linked(s,true),
+    ops:s=>[
+      ["insert_head(x)","x","5",(x,L)=>{L.unshift(numOr(x));return repr(L)}],
+      ["insert_tail(x)","x","40",(x,L)=>{L.push(numOr(x));return repr(L)}],
+      ["insert_at(i,x)","i,x","1,99",(x,L)=>{const[i,v]=x.split(",");L.splice(+i,0,numOr(v));return repr(L)}],
+      ["delete_head()","","",(x,L)=>{if(!L.length)return "empty";return `removed ${repr(L.shift())}`}],
+      ["delete_tail()","","",(x,L)=>{if(!L.length)return "empty";return `removed ${repr(L.pop())}`}],
+      ["traverse_fwd","","",(x,L)=>L.join(" → ")||"empty"],
+      ["traverse_back","","",(x,L)=>[...L].reverse().join(" → ")||"empty"],
+      ["search(x)","x","20",(x,L)=>`index = ${L.indexOf(numOr(x))}`],
+      ["length()","","",(x,L)=>`length = ${L.length}`],
+      ["clear()","","",(x,L)=>{L.length=0;return "empty"}],
+    ]
+  },
+  {
+    id:"stack", name:"Stack (LIFO)", icon:"🥞",
+    desc:"Last-In First-Out. push/pop at the top.",
+    init:()=>[1,2,3],
+    show:s=>`stack = ${repr(s)} (top → ${repr(s[s.length-1])})`,
+    viz:s=>V.stack(s),
+    ops:s=>[
+      ["push(x)","x","4",(x,L)=>{L.push(numOr(x));return `stack = ${repr(L)}`}],
+      ["pop()","","",(x,L)=>{if(!L.length)return "empty";const v=L.pop();return `popped ${repr(v)} → ${repr(L)}`}],
+      ["peek()","","",(x,L)=>repr(L[L.length-1])],
+      ["is_empty()","","",(x,L)=>repr(L.length===0)],
+      ["size()","","",(x,L)=>`size = ${L.length}`],
+      ["clear()","","",(x,L)=>{L.length=0;return `stack = ${repr(L)}`}],
+    ]
+  },
+  {
+    id:"queue", name:"Queue (FIFO)", icon:"🚶",
+    desc:"First-In First-Out. enqueue at rear, dequeue at front.",
+    init:()=>[1,2,3],
+    show:s=>`queue = ${repr(s)} (front → ${repr(s[0])})`,
+    viz:s=>V.queue(s),
+    ops:s=>[
+      ["enqueue(x)","x","4",(x,L)=>{L.push(numOr(x));return `queue = ${repr(L)}`}],
+      ["dequeue()","","",(x,L)=>{if(!L.length)return "empty";const v=L.shift();return `dequeued ${repr(v)} → ${repr(L)}`}],
+      ["peek_front()","","",(x,L)=>repr(L[0])],
+      ["peek_rear()","","",(x,L)=>repr(L[L.length-1])],
+      ["is_empty()","","",(x,L)=>repr(L.length===0)],
+      ["size()","","",(x,L)=>`size = ${L.length}`],
+      ["clear()","","",(x,L)=>{L.length=0;return `queue = ${repr(L)}`}],
+    ]
+  },
+  {
+    id:"deque", name:"Deque (Double-Ended)", icon:"↔️",
+    desc:"collections.deque — insert/remove from both ends in O(1).",
+    init:()=>[10,20,30],
+    show:s=>`deque(${repr(s)})`,
+    viz:s=>V.queue(s,"LEFT","RIGHT"),
+    ops:s=>[
+      ["appendleft(x)","x","5",(x,L)=>{L.unshift(numOr(x));return repr(L)}],
+      ["append(x)","x","40",(x,L)=>{L.push(numOr(x));return repr(L)}],
+      ["popleft()","","",(x,L)=>{if(!L.length)return "empty";return `← ${repr(L.shift())}`}],
+      ["pop()","","",(x,L)=>{if(!L.length)return "empty";return `${repr(L.pop())} →`}],
+      ["rotate(n)","n","1",(x,L)=>{let n=+x%L.length;if(n<0)n+=L.length;L.unshift(...L.splice(L.length-n,n));return repr(L)}],
+      ["extend csv","csv","50,60",(x,L)=>{L.push(...x.split(",").map(numOr));return repr(L)}],
+      ["extendleft csv","csv","0,-1",(x,L)=>{x.split(",").map(numOr).forEach(v=>L.unshift(v));return repr(L)}],
+      ["reverse()","","",(x,L)=>{L.reverse();return repr(L)}],
+      ["len()","","",(x,L)=>`len = ${L.length}`],
+      ["clear()","","",(x,L)=>{L.length=0;return "deque([])"}],
+    ]
+  },
+  {
+    id:"pqueue", name:"Priority Queue", icon:"⭐",
+    desc:"heapq — smallest priority value dequeued first (min-heap).",
+    init:()=>[[1,"task-A"],[3,"task-C"],[2,"task-B"]],
+    show:s=>`heap = [${s.map(([p,v])=>`(${p}, ${repr(v)})`).join(", ")}]`,
+    viz:s=>{
+      if(!s.length) return `<div class="empty">— empty heap —</div>`;
+      const sorted=[...s].sort((a,b)=>a[0]-b[0]);
+      return V.row(sorted.map(([p,v])=>`${p}:${v}`),{tags:sorted.map((_,i)=>i===0?"NEXT":"")}) +
+        `<div class="legend">sorted by priority — lower number = higher priority</div>`;
+    },
+    ops:s=>[
+      ["push(p,v)","prio,val","4,task-D",(x,H)=>{const[p,v]=x.split(",");H.push([+p,v]);return `pushed (${p}, ${repr(v)})`}],
+      ["pop()","","",(x,H)=>{if(!H.length)return "empty";const i=H.reduce((m,c,j,a)=>c[0]<a[m][0]?j:m,0);const v=H.splice(i,1)[0];return `popped (${v[0]}, ${repr(v[1])})`}],
+      ["peek()","","",(x,H)=>{if(!H.length)return "empty";const i=H.reduce((m,c,j,a)=>c[0]<a[m][0]?j:m,0);return `(${H[i][0]}, ${repr(H[i][1])})`}],
+      ["size()","","",(x,H)=>`size = ${H.length}`],
+      ["is_empty()","","",(x,H)=>repr(H.length===0)],
+      ["clear()","","",(x,H)=>{H.length=0;return "heap = []"}],
+    ]
+  },
+  {
+    id:"cqueue", name:"Circular Queue", icon:"🔄",
+    desc:"Fixed-capacity ring buffer. Rear wraps to start.",
+    init:()=>({buf:[10,20,30,null,null],front:0,rear:2,count:3,cap:5}),
+    show:s=>`buf=${repr(s.buf)} front=${s.front} rear=${s.rear} count=${s.count}/${s.cap}`,
+    viz:s=>V.circular(s.buf,s.front,s.rear,s.count,s.cap),
+    ops:s=>[
+      ["enqueue(x)","x","40",(x,Q)=>{if(Q.count===Q.cap)return "FULL";Q.rear=Q.count===0?Q.front:(Q.rear+1)%Q.cap;Q.buf[Q.rear]=numOr(x);Q.count++;return `enq ${repr(numOr(x))} at idx ${Q.rear}`}],
+      ["dequeue()","","",(x,Q)=>{if(Q.count===0)return "EMPTY";const v=Q.buf[Q.front];Q.buf[Q.front]=null;Q.count--;if(Q.count>0)Q.front=(Q.front+1)%Q.cap;return `deq ${repr(v)}`}],
+      ["peek_front()","","",(x,Q)=>Q.count?repr(Q.buf[Q.front]):"empty"],
+      ["peek_rear()","","",(x,Q)=>Q.count?repr(Q.buf[Q.rear]):"empty"],
+      ["is_full()","","",(x,Q)=>repr(Q.count===Q.cap)],
+      ["is_empty()","","",(x,Q)=>repr(Q.count===0)],
+      ["size()","","",(x,Q)=>`size = ${Q.count}/${Q.cap}`],
+      ["set_capacity","n","6",(x,Q)=>{Q.cap=+x;Q.buf=Array(Q.cap).fill(null);Q.front=Q.rear=Q.count=0;return `capacity = ${Q.cap}`}],
+      ["clear()","","",(x,Q)=>{Q.buf=Array(Q.cap).fill(null);Q.front=Q.rear=Q.count=0;return "empty"}],
+    ]
+  },
+  {
+
+    id:"clinked", name:"Circular Linked List", icon:"🔁",
+    desc:"Tail's next points back to head — traversal loops forever.",
+    init:()=>[10,20,30],
+    show:s=>s.length? s.map(v=>`[${repr(v)}|●]`).join(" → ")+" ↩ head" : "empty",
+    viz:s=>V.circular_list(s),
+    ops:s=>[
+      ["insert_head(x)","x","5",(x,L)=>{L.unshift(numOr(x));return repr(L)}],
+      ["insert_tail(x)","x","40",(x,L)=>{L.push(numOr(x));return repr(L)}],
+      ["delete_head()","","",(x,L)=>{if(!L.length)return "empty";return `removed ${repr(L.shift())}`}],
+      ["delete_tail()","","",(x,L)=>{if(!L.length)return "empty";return `removed ${repr(L.pop())}`}],
+      ["delete(x)","x","20",(x,L)=>{const i=L.indexOf(numOr(x));if(i<0)return "not found";L.splice(i,1);return "removed"}],
+      ["search(x)","x","20",(x,L)=>`index = ${L.indexOf(numOr(x))}`],
+      ["traverse(n)","steps","6",(x,L)=>{if(!L.length)return "empty";const n=+x||L.length;const out=[];for(let i=0;i<n;i++)out.push(L[i%L.length]);return out.join(" → ")}],
+      ["rotate(k)","k","1",(x,L)=>{if(!L.length)return "empty";let k=+x%L.length;if(k<0)k+=L.length;L.unshift(...L.splice(L.length-k,k));return repr(L)}],
+      ["length()","","",(x,L)=>`length = ${L.length}`],
+      ["clear()","","",(x,L)=>{L.length=0;return "empty"}],
+    ]
+  },
+  {
+    id:"btree", name:"Binary Tree", icon:"🌳",
+    desc:"Level-order (BFS) array form. Children of i are 2i+1, 2i+2.",
+    init:()=>["A","B","C","D","E","F","G"],
+    show:s=>`level-order = ${repr(s)}`,
+    viz:s=>V.tree(s),
+    ops:s=>[
+      ["insert(x)","x","H",(x,T)=>{T.push(numOr(x));return `added at index ${T.length-1}`}],
+      ["set(i,x)","i,x","2,Z",(x,T)=>{const[i,v]=x.split(",");T[+i]=numOr(v);return repr(T)}],
+      ["delete(i)","i","6",(x,T)=>{T.splice(+x,1);return repr(T)}],
+      ["root","","",(x,T)=>repr(T[0])],
+      ["left(i)","i","0",(x,T)=>{const j=2*(+x)+1;return j<T.length?`left = ${repr(T[j])}`:"no child"}],
+      ["right(i)","i","0",(x,T)=>{const j=2*(+x)+2;return j<T.length?`right = ${repr(T[j])}`:"no child"}],
+      ["parent(i)","i","3",(x,T)=>{const i=+x;if(i===0)return "root";return `parent = ${repr(T[Math.floor((i-1)/2)])}`}],
+      ["inorder","","",(x,T)=>{const r=[];const f=i=>{if(i>=T.length||T[i]==null)return;f(2*i+1);r.push(T[i]);f(2*i+2)};f(0);return r.join(" ")}],
+      ["preorder","","",(x,T)=>{const r=[];const f=i=>{if(i>=T.length||T[i]==null)return;r.push(T[i]);f(2*i+1);f(2*i+2)};f(0);return r.join(" ")}],
+      ["postorder","","",(x,T)=>{const r=[];const f=i=>{if(i>=T.length||T[i]==null)return;f(2*i+1);f(2*i+2);r.push(T[i])};f(0);return r.join(" ")}],
+      ["levelorder","","",(x,T)=>T.filter(v=>v!=null).join(" ")],
+      ["height()","","",(x,T)=>`height = ${T.length?Math.floor(Math.log2(T.length)):0}`],
+      ["size()","","",(x,T)=>`size = ${T.filter(v=>v!=null).length}`],
+      ["clear()","","",(x,T)=>{T.length=0;return "empty"}],
+    ]
+  },
+  {
+    id:"bst", name:"Binary Search Tree", icon:"🌲",
+    desc:"left < root < right. Stored as level-order array for visualization.",
+    init:()=>[50,30,70,20,40,60,80],
+    show:s=>`BST (level-order) = ${repr(s)}`,
+    viz:s=>{
+      // build positional array from sorted-insert order
+      const root={v:null,l:null,r:null};
+      const ins=(n,x)=>{if(n.v==null){n.v=x;return}if(x<n.v){if(!n.l)n.l={v:null,l:null,r:null};ins(n.l,x)}else{if(!n.r)n.r={v:null,l:null,r:null};ins(n.r,x)}};
+      s.forEach(v=>ins(root,v));
+      const arr=[]; const place=(n,i)=>{if(!n||n.v==null)return;arr[i]=n.v;place(n.l,2*i+1);place(n.r,2*i+2)};
+      place(root,0);
+      for(let i=0;i<arr.length;i++) if(arr[i]===undefined) arr[i]=null;
+      return V.tree(arr);
+    },
+    ops:s=>[
+      ["insert(x)","x","45",(x,B)=>{const v=numOr(x);if(!B.includes(v))B.push(v);return repr(B)}],
+      ["search(x)","x","40",(x,B)=>repr(B.includes(numOr(x)))],
+      ["delete(x)","x","30",(x,B)=>{const i=B.indexOf(numOr(x));if(i<0)return "not found";B.splice(i,1);return repr(B)}],
+      ["min()","","",(x,B)=>B.length?`min = ${Math.min(...B)}`:"empty"],
+      ["max()","","",(x,B)=>B.length?`max = ${Math.max(...B)}`:"empty"],
+      ["inorder","","",(x,B)=>[...B].sort((a,b)=>a-b).join(" ")],
+      ["height()","","",(x,B)=>{const sorted=[...B].sort((a,b)=>a-b);const build=(a)=>{if(!a.length)return 0;const m=a.length>>1;return 1+Math.max(build(a.slice(0,m)),build(a.slice(m+1)))};return `height ≈ ${build(sorted)}`}],
+      ["size()","","",(x,B)=>`size = ${B.length}`],
+      ["clear()","","",(x,B)=>{B.length=0;return "empty"}],
+    ]
+  },
+  {
+    id:"heaptree", name:"Min-Heap (Tree)", icon:"⛰️",
+    desc:"Complete binary tree where parent ≤ children. Backed by array.",
+    init:()=>[1,3,2,7,5,4,8],
+    show:s=>`heap = ${repr(s)}`,
+    viz:s=>V.tree(s),
+    ops:s=>[
+      ["push(x)","x","0",(x,H)=>{H.push(numOr(x));let i=H.length-1;while(i>0){const p=(i-1)>>1;if(H[p]<=H[i])break;[H[p],H[i]]=[H[i],H[p]];i=p}return repr(H)}],
+      ["pop_min()","","",(x,H)=>{if(!H.length)return "empty";const m=H[0];const last=H.pop();if(H.length){H[0]=last;let i=0;for(;;){const l=2*i+1,r=2*i+2;let s=i;if(l<H.length&&H[l]<H[s])s=l;if(r<H.length&&H[r]<H[s])s=r;if(s===i)break;[H[s],H[i]]=[H[i],H[s]];i=s}}return `popped ${m}`}],
+      ["peek_min()","","",(x,H)=>H.length?`min = ${H[0]}`:"empty"],
+      ["heapify(csv)","csv","9,4,7,1,3",(x,H)=>{H.length=0;H.push(...x.split(",").map(Number));for(let i=(H.length>>1)-1;i>=0;i--){let k=i;for(;;){const l=2*k+1,r=2*k+2;let s=k;if(l<H.length&&H[l]<H[s])s=l;if(r<H.length&&H[r]<H[s])s=r;if(s===k)break;[H[s],H[k]]=[H[k],H[s]];k=s}}return repr(H)}],
+      ["size()","","",(x,H)=>`size = ${H.length}`],
+      ["clear()","","",(x,H)=>{H.length=0;return "empty"}],
+    ]
+  },
+];
+
+
+// ---------- render ----------
+const state = {};
+structs.forEach(s => state[s.id] = s.init());
+let active = "list";
+const log = [];
+
+const $tabs = document.getElementById("tabs");
+const $view = document.getElementById("view");
+
+function render() {
+  $tabs.innerHTML = "";
+  structs.forEach(s => {
+    const b = document.createElement("button");
+    b.textContent = `${s.icon} ${s.name}`;
+    if (s.id === active) b.classList.add("active");
+    b.onclick = ()=>{active = s.id; log.length=0; render();};
+    $tabs.appendChild(b);
+  });
+  const s = structs.find(x=>x.id===active);
+  $view.innerHTML = `
+    <div class="card">
+      <h2>${s.icon} ${s.name} <button class="reset" id="reset">reset</button></h2>
+      <div class="desc">${s.desc}</div>
+      <div class="viz" id="viz"></div>
+      <div class="state" id="state"></div>
+      <div class="ops" id="ops"></div>
+      <div class="log" id="log"></div>
+    </div>`;
+  document.getElementById("reset").onclick = ()=>{state[s.id]=s.init();log.length=0;paint();};
+  const $ops = document.getElementById("ops");
+  s.ops(state[s.id]).forEach(([label, ph, def, fn]) => {
+    const row = document.createElement("div");
+    row.className = "op";
+    row.innerHTML = `<span class="lbl">${label}</span>${ph?`<input placeholder="${ph}" value="${def}">`:""}<button>run</button>`;
+    const inp = row.querySelector("input");
+    row.querySelector("button").onclick = () => {
+      let out; try { out = fn(inp?inp.value:"", state[s.id]); }
+      catch(e){ out = "Error: "+e.message; }
+      log.unshift(`>>> ${label}${inp?`(${inp.value})`:"()"}\n${out}`);
+      if (log.length>40) log.length=40;
+      paint();
+    };
+    $ops.appendChild(row);
+  });
+  paint();
+}
+function paint() {
+  const s = structs.find(x=>x.id===active);
+  document.getElementById("state").textContent = s.show(state[s.id]);
+  document.getElementById("viz").innerHTML = s.viz(state[s.id]);
+  document.getElementById("log").innerHTML = log.map(l=>`<div class="ln">${esc(l)}</div>`).join("");
+}
+render();
+</script>
+</body>
+</html>
